@@ -1,0 +1,37 @@
+# Apache Configuration for Render Deployment & Reverse Proxy Support
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # 1. Reverse Proxy HTTPS Detection
+    RewriteCond %{HTTP:X-Forwarded-Proto} =https
+    RewriteRule ^ - [E=PROTO:https]
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ - [E=PROTO:http]
+
+    # 2. Prevent internal port 10000 from leaking into public redirects
+    RewriteCond %{HTTP_HOST} ^([^:]+):10000$ [NC]
+    RewriteRule ^(.*)$ %{ENV:PROTO}://%1/$1 [R=301,L]
+
+    # 3. Trailing Slash Fix for Directories without port 10000
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteCond %{REQUEST_URI} !(/$|\.)
+    RewriteRule ^(.*)$ %{ENV:PROTO}://%{HTTP_HOST}/$1/ [R=301,L]
+</IfModule>
+
+# Security Headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set X-XSS-Protection "1; mode=block"
+</IfModule>
+
+# Block access to SQL dumps and backup files from public web
+<FilesMatch "(^#.*#|\.(bak|config|dist|fla|inc|ini|log|psd|sh|sql|sw[op]|original)|~)$">
+    Require all denied
+</FilesMatch>
+
+# Allow db_setup.php and PHP to read files internally, only block direct browser download of SQL
+<Files "doctors_appointment_db.sql">
+    Require all denied
+</Files>

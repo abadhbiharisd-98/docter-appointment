@@ -1,0 +1,16 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Shell scripts must always use LF
+*.sh text eol=lf
+
+# Configuration and source files
+*.php text
+*.sql text
+*.md text
+*.yaml text
+*.yml text
+*.json text
+*.css text
+*.js text
+*.html text
