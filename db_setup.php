@@ -154,6 +154,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'reset_admin') {
+    if (!$conn_ok) {
+        $action_status = 'danger';
+        $action_msg = "Cannot reset admin: Database connection failed. Reason: " . $conn_err;
+    } else {
+        @$conn->query("CREATE TABLE IF NOT EXISTS `users` (
+          `id` int(30) NOT NULL AUTO_INCREMENT,
+          `doctor_id` int(30) NOT NULL DEFAULT 0,
+          `name` varchar(200) NOT NULL DEFAULT 'Administrator',
+          `address` text NOT NULL,
+          `contact` text NOT NULL,
+          `username` varchar(100) NOT NULL,
+          `password` varchar(200) NOT NULL,
+          `type` tinyint(1) NOT NULL DEFAULT 1,
+          PRIMARY KEY (`id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        @$conn->query("INSERT INTO users (id, doctor_id, name, address, contact, username, password, type) 
+                      VALUES (1, 0, 'Administrator', '', '', 'admin', 'admin123', 1)
+                      ON DUPLICATE KEY UPDATE password = 'admin123'");
+        $action_status = 'success';
+        $action_msg = "Admin account successfully verified & reset! Username: admin | Password: admin123";
+    }
+}
+
 // 4. Inspect current database health
 $existing_tables = [];
 $admin_verified = false;
@@ -394,6 +419,20 @@ if ($conn_ok && $conn) {
 
                         <button type="submit" class="btn btn-gradient-success btn-block py-2 mb-2 font-weight-bold" <?php echo !$conn_ok ? 'disabled' : ''; ?>>
                             <i class="fa fa-magic mr-1"></i> 1-Click Import Database (doctors_appointment_db.sql)
+                        </button>
+                    </form>
+
+                    <form method="POST" class="mt-2">
+                        <input type="hidden" name="action" value="reset_admin">
+                        <input type="hidden" name="server" value="<?php echo htmlspecialchars($server); ?>">
+                        <input type="hidden" name="port" value="<?php echo (int)$port; ?>">
+                        <input type="hidden" name="username" value="<?php echo htmlspecialchars($username); ?>">
+                        <input type="hidden" name="password" value="<?php echo htmlspecialchars($password); ?>">
+                        <input type="hidden" name="dbname" value="<?php echo htmlspecialchars($dbname); ?>">
+                        <?php if ($ssl_req): ?><input type="hidden" name="ssl" value="1"><?php endif; ?>
+
+                        <button type="submit" class="btn btn-outline-warning btn-block btn-sm py-1 font-weight-bold" <?php echo !$conn_ok ? 'disabled' : ''; ?>>
+                            <i class="fa fa-key mr-1"></i> Quick Reset Admin Password to admin123
                         </button>
                     </form>
 
