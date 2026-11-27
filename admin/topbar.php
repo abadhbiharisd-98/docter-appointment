@@ -20,8 +20,11 @@
       <div class="col-md-4 float-left text-white">
         <large><b>Doctor's Appointment System</b></large>
       </div>
-	  	<div class="col-md-2 float-right text-white">
-	  		<a href="ajax.php?action=logout" class="text-white"><?php echo $_SESSION['login_name'] ?> <i class="fa fa-power-off"></i></a>
+	  	<div class="col-md-4 float-right text-white text-right">
+	  		<a href="ajax.php?action=logout" class="text-white font-weight-bold">
+	  			<?php echo isset($_SESSION['login_name']) ? htmlspecialchars($_SESSION['login_name']) : 'Administrator'; ?> 
+	  			<i class="fa fa-power-off ml-1"></i>
+	  		</a>
 	    </div>
     </div>
   </div>

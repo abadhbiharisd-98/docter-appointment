@@ -65,6 +65,8 @@ function open_db_conn($h, $u, $p, $d, $pt, $ssl) {
 
 list($conn, $conn_err, $conn_ok) = open_db_conn($server, $username, $password, $dbname, $port, $ssl_req);
 
+include_once __DIR__ . '/admin/db_connect.php';
+
 // 3. Handle Actions: Import SQL
 $action_msg = null;
 $action_status = null;
@@ -75,73 +77,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $action_status = 'danger';
         $action_msg = "Cannot import: Database connection failed. Reason: " . $conn_err;
     } else {
-        // Find SQL file
-        $possible_paths = [
-            __DIR__ . '/database/doctors_appointment_db.sql',
-            __DIR__ . '/doctors_appointment/database/doctors_appointment_db.sql',
-            __DIR__ . '/doctors_appointment_db.sql'
-        ];
-        $sql_file = null;
-        foreach ($possible_paths as $p) {
-            if (file_exists($p)) {
-                $sql_file = $p;
-                break;
-            }
-        }
-
-        if (!$sql_file) {
-            $action_status = 'danger';
-            $action_msg = "Database SQL dump file not found in ./database/doctors_appointment_db.sql";
-        } else {
-            $sql_content = file_get_contents($sql_file);
-            
-            // Clean & Split queries safely
-            $conn->query("SET FOREIGN_KEY_CHECKS=0");
-            $conn->query("SET SQL_MODE='NO_AUTO_VALUE_ON_ZERO'");
-            $conn->query("SET time_zone = '+00:00'");
-
-            // Split SQL statements
-            $lines = explode("\n", $sql_content);
-            $query = '';
-            $executed = 0;
-            $errors = 0;
-            $tables_created = [];
-
-            foreach ($lines as $line) {
-                $trimmed = trim($line);
-                if (empty($trimmed) || strpos($trimmed, '--') === 0 || strpos($trimmed, '/*') === 0 || strpos($trimmed, '#') === 0) {
-                    continue;
-                }
-                $query .= $line . "\n";
-                if (substr(rtrim($trimmed), -1) === ';') {
-                    if (preg_match('/CREATE TABLE [`]?([a-zA-Z0-9_]+)[`]?/i', $query, $m)) {
-                        $tables_created[] = $m[1];
-                    }
-                    if (@$conn->query($query)) {
-                        $executed++;
-                    } else {
-                        $errors++;
-                    }
-                    $query = '';
-                }
-            }
-            $conn->query("SET FOREIGN_KEY_CHECKS=1");
-
-            // Ensure Admin User exists
-            $admin_check = @$conn->query("SELECT * FROM users WHERE username = 'admin' AND type = 1");
-            if (!$admin_check || $admin_check->num_rows == 0) {
-                @$conn->query("INSERT INTO users (id, doctor_id, name, address, contact, username, password, type) 
-                              VALUES (1, 0, 'Administrator', '', '', 'admin', 'admin123', 1)
-                              ON DUPLICATE KEY UPDATE password = 'admin123'");
-            }
-
-            // Ensure System Settings exist
-            $settings_check = @$conn->query("SELECT * FROM system_settings LIMIT 1");
-            if (!$settings_check || $settings_check->num_rows == 0) {
-                @$conn->query("INSERT INTO system_settings (id, name, email, contact, cover_img, about_content) 
-                              VALUES (1, 'Doctor’s Appointment System', 'info@sample.com', '+1234567890', '1600918800_medical-appointment-cover.jpg', 'Welcome to Doctor Appointment System')
-                              ON DUPLICATE KEY UPDATE name = 'Doctor’s Appointment System'");
-            }
+        ensure_database_schema($conn);
+        $action_status = 'success';
+        $action_msg = "Database successfully created and imported! All 7 schema tables and admin account (admin / admin123) are ready.";
+    }
+}
 
             $action_status = 'success';
             $action_msg = "Database successfully imported! Executed {$executed} statements. Created tables: " . implode(', ', array_unique($tables_created));
@@ -186,6 +126,12 @@ $ssl_cipher = null;
 $server_info = null;
 
 if ($conn_ok && $conn) {
+    // Auto-create all 7 tables and seeds on first load if missing
+    $chk_ss = @$conn->query("SHOW TABLES LIKE 'system_settings'");
+    if (!$chk_ss || $chk_ss->num_rows == 0) {
+        ensure_database_schema($conn);
+    }
+
     $server_info = @$conn->server_info;
     $ssl_cipher = @$conn->ssl_cipher ?: "SSL Enabled (Secure Transport Active)";
     $tbl_res = @$conn->query("SHOW TABLES");

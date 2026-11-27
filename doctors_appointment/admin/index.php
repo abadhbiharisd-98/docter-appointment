@@ -1,3 +1,12 @@
+<?php
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+if (!isset($_SESSION['login_id'])) {
+    header("Location: login.php");
+    exit;
+}
+?>
 <!DOCTYPE html>
 <html lang="en">
 
@@ -6,18 +15,8 @@
   <meta content="width=device-width, initial-scale=1.0" name="viewport">
 
   <title>Doctor's Appointment System</title>
- 	
 
-<?php
-	if (session_status() === PHP_SESSION_NONE) {
-		session_start();
-	}
-  if(!isset($_SESSION['login_id'])) {
-    header('location:login.php');
-    exit;
-  }
- include('./header.php'); 
- ?>
+<?php include('./header.php'); ?>
 
 </head>
 <style>
